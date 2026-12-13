@@ -349,6 +349,41 @@ package body Radar_Ld2450_Stream_Tests is
       end;
    end Test_Ack_Frames;
 
+   --  Trame captee sur un module reel. Les vecteurs du manuel ne prouvent que
+   --  notre lecture du manuel, pas que le capteur le suit.
+   procedure Test_Real_Frame
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      Captured : constant Frame_Bytes :=
+        (16#AA#, 16#FF#, 16#03#, 16#00#,
+         16#4F#, 16#00#, 16#C5#, 16#80#, 16#00#, 16#00#, 16#68#, 16#01#,
+         16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#,
+         16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#,
+         16#55#, 16#CC#);
+      Nothing  : constant Raw_Target := (others => <>);
+      R        : Run_Result;
+   begin
+      Run (Captured, R);
+      Assert (R.Count = 1 and then R.Items (1).Position = Frame_Length,
+              "Trame reelle : une livraison attendue, au dernier octet");
+      declare
+         Seen : Raw_Target renames R.Items (1).Frame.Targets (1);
+      begin
+         Assert (Seen = (X_Mm          => -79,
+                         Y_Mm          => 197,
+                         Speed_Cm_S    => 0,
+                         Resolution_Mm => 360),
+                 "Trame reelle : (-79, 197, 0, 360) attendus, lu"
+                 & Seen.X_Mm'Image & Seen.Y_Mm'Image
+                 & Seen.Speed_Cm_S'Image & Seen.Resolution_Mm'Image);
+      end;
+      Assert (R.Items (1).Frame.Targets (2) = Nothing
+                and then R.Items (1).Frame.Targets (3) = Nothing,
+              "Trame reelle : emplacements 2 et 3 vides");
+      Assert_Balance (R.P, Captured'Length, "Trame reelle");
+   end Test_Real_Frame;
+
    --  Test 7 : un million d'octets pseudo-aleatoires. Aucune exception (les
    --  contrats sont actifs dans ce profil), le bilan tenu a chaque octet, et
    --  aucune trame : six octets imposes sur 2 ** 48 ne tombent pas ici.
@@ -1081,6 +1116,9 @@ package body Radar_Ld2450_Stream_Tests is
       Register_Routine
         (T, Test_Ack_Frames'Access,
          "Parseur : reponses de commande ecartees et comptees");
+      Register_Routine
+        (T, Test_Real_Frame'Access,
+         "Parseur : trame captee sur un module reel");
       Register_Routine
         (T, Test_Random_Million'Access,
          "Parseur : 1 000 000 d'octets aleatoires, bilan tenu");

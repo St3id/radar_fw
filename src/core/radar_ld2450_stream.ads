@@ -16,8 +16,7 @@ with Radar_Ld2450; use Radar_Ld2450;
 --  ce que l'on suppose du capteur reste une hypothese a remesurer.
 --
 --  Aucune allocation, exception ni conversion non verifiee : radar_core.gpr
---  compile ce paquet sous core_restrictions.adc. Rien ici n'a vu de module
---  reel : seuls les vecteurs du manuel et l'emulateur l'ont eprouve.
+--  compile ce paquet sous core_restrictions.adc.
 
 package Radar_Ld2450_Stream
   with SPARK_Mode => On

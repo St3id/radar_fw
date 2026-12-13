@@ -317,9 +317,9 @@ Numérotation **stable** : plusieurs commentaires du code source y renvoient
    portée selon l'angle, trois cibles au plus, jitter, pertes, fantômes et
    défauts de liaison (octet abîmé, silence, redémarrage). Il remplace le
    port série, pas le décodeur : le parseur de trames (`Radar_Ld2450_Stream`)
-   et le pistage planaire (`Radar_Track_2D`) sont éprouvés contre cet
-   émulateur **et** contre les trames du manuel (§2.6), jamais encore contre
-   un module réel.
+   est éprouvé contre cet émulateur, contre les trames du manuel (§2.6) et
+   contre une trame d'un module réel. Le pistage planaire (`Radar_Track_2D`)
+   n'a vu que l'émulateur et les trames du manuel : aucune donnée réelle.
 8. **Cartographie progressive** — **mise en œuvre en deux résolutions.** Le
    mode `scan` commence par une couverture globale de 60 × 8 directions, puis
    ajoute une passe détaillée de 180 × 24. Dans la démo, une colonne prend
@@ -392,20 +392,20 @@ tout branchement direct :
 | ------- | ------------------------------------ | ---------------------------------- |
 | `Radar_Sweep.Sweep` | 256 valeurs d'amplitude 0..4095, plage linéaire fixe de 20 m | A121 : profil et plage sélectionnés, pas de distance, points IQ complexes ; conversion et calibration explicites |
 | `Radar_Source.Measurement` | azimut, élévation, heure, un seul `Sweep` ; pas d'identifiant ni de pose capteur | capteur, horodatage de capture et extrinsèques par module ; angle mesuré par index/encodeur pour le scanner |
-| LD2450 | format de trame codé (`Radar_Ld2450`) et contrat 2D (`Radar_Planar_Source`) ; parseur de flux et filtre de plausibilité prouvés (`Radar_Ld2450_Stream`, `Radar_Ld2450_Plausibility`), jamais essayés sur un module réel | décodage série vers des rapports 2D horodatés ; ne pas fabriquer un `Sweep` ni une altitude |
+| LD2450 | format de trame codé (`Radar_Ld2450`) et contrat 2D (`Radar_Planar_Source`) ; parseur de flux et filtre de plausibilité prouvés (`Radar_Ld2450_Stream`, `Radar_Ld2450_Plausibility`) ; le parseur a décodé une trame d'un module réel, le filtre n'en a vu aucune | décodage série vers des rapports 2D horodatés ; ne pas fabriquer un `Sweep` ni une altitude |
 | A121/XM125 | aucun pilote matériel dans le dépôt | choisir le firmware XM125 ou le chemin A121 qui expose les données requises, puis mapper plage/étape/IQ/calibration |
 
 Le principe de `Radar_Source` reste central : développer et éprouver le
 traitement de profils sur simulation, puis remplacer le producteur A121 sans
-réécrire le pipeline. `Radar_Target_Source` est la frontière séparée pour
-les rapports déjà calculés, à condition qu'ils soient honnêtement
-représentables en 3D. Le LD2450 reste une source planaire : son type
-d'observation 2D (`Radar_Planar_Source`) alimente un filtre de piste 2D
-(`Radar_Track_2D`), pas le pistage 3D. Poser `z = 0` dans
-`Frame` ferait passer une convention
-de dessin pour une mesure d'altitude. Chaque flux matériel devra avoir un
-équivalent simulé avec le même sens physique ; la fusion se fera ensuite dans
-un repère commun, après calibration des poses et des horloges.
+réécrire le pipeline. `Radar_Target_Source` est la frontière séparée pour les
+rapports déjà calculés, à condition qu'ils soient honnêtement représentables
+en 3D. Le LD2450 reste une source planaire : son type d'observation 2D
+(`Radar_Planar_Source`) alimente un filtre de piste 2D (`Radar_Track_2D`),
+pas le pistage 3D. Poser `z = 0` dans `Frame` ferait passer une convention de
+dessin pour une mesure d'altitude.
+Chaque flux matériel devra avoir un équivalent simulé avec le même sens
+physique ; la fusion se fera ensuite dans un repère commun, après calibration
+des poses et des horloges.
 
 La transformation 3D actuelle suppose le radar à l'origine. Une couronne de
 LD2450 exige, pour chaque module, une rotation et une translation vers le repère
@@ -892,7 +892,7 @@ inaperçu et peut déplacer une cible de plusieurs mètres. Le filtre
 `Radar_Ld2450_Plausibility` vérifie donc la plausibilité de chaque cible : `y` positif (devant le
 capteur), distance dans la portée, vitesse bornée, champ de résolution
 constant (le manuel le dit fixe ; il vaut 360 dans les trois exemples de sa
-FAQ, 320 dans celui du §2.6 : la valeur se relève sur le module réel). Le
+FAQ, 320 dans celui du §2.6, et 360 sur la seule trame réelle captée). Le
 fenêtrage d'association du pistage rejette ensuite les sauts restants.
 Chaque rejet est compté par motif (devant le capteur, portée, vitesse,
 résolution, saut) ; les erreurs d'USART ne le sont pas encore, et aucun
@@ -1110,15 +1110,14 @@ L'heure d'un rapport est celle de la **réception** du bloc qui contient la fin
 de la trame ; le contrat demande l'heure de capture, dont l'écart (1,2 ms de
 ligne, plus la latence de l'adaptateur USB, inconnue) reste à mesurer.
 
-**L'enregistreur n'est pas validé.** `radar_ld2450_record` copie un port série
+**L'enregistreur n'est validé que sur une trame.** `radar_ld2450_record` copie un port série
 vers ce fichier. `GNAT.Serial_Communications` ne convient pas : son type
 `Data_Rate` est une énumération fermée qui passe de `B230400` à `B460800`, sans
 256 000 bauds, le débit par défaut du module. L'outil appelle donc directement
 l'API Windows (`src/tools/radar_serial_win32`), ce qui le limite à Windows
-x86_64 ; il reste hors de `src/core` et de l'application. **Aucun module
-n'existe encore : seuls ses chemins d'erreur ont été exécutés.** La lecture du
-port, l'acceptation de 256 000 bauds par le pilote de l'adaptateur et les
-délais sont à vérifier au premier branchement. Il ne transmet rien au module.
+x86_64 ; il reste hors de `src/core` et de l'application. **Il a ouvert un port à
+256 000 bauds par un pont CP210x et lu une trame complète, puis plus rien.** Un
+flux continu et les délais restent à vérifier. Il ne transmet rien au module.
 
 **La vitesse est en cm/s**, pas en mm/s : elle se multiplie par 10 avant
 d'entrer dans le pistage, qui travaille en mm/s. Une implémentation tierce la

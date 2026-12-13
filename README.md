@@ -19,7 +19,7 @@ cartographiée par la détection prouvée, à explorer dans le navigateur.
 | --- | --- |
 | Langage | Ada, compilé en norme 2012 (aucun `-gnat2022`) ; `SPARK_Mode` sur le cœur de traitement |
 | Vérification formelle | **417 checks prouvés, 0 non prouvé** (prouveurs CVC5 et Z3) : absence d'erreur d'exécution, cohérence au seuil calculé, contrats du parseur LD2450 et du plan de balayage. Rien sur la qualité de détection ni sur un module réel |
-| Tests | **93 tests AUnit**, rejoués à chaque commit |
+| Tests | **94 tests AUnit**, rejoués à chaque commit |
 | Modes d'exploitation | 5 : `track`, `map`, `live`, `scan`, `sar` |
 | Concurrence | profil **Ravenscar** imposé à la compilation |
 | Cible embarquée | ARM Cortex-M4F, runtime `light` (STM32G474 visé) |
@@ -30,9 +30,9 @@ cartographiée par la détection prouvée, à explorer dans le navigateur.
 `console/` contient une application native GtkAda qui regroupe tout ça dans une fenêtre :
 on choisit une source (capteur LD2450, fichier de capture, simulation LD2450, simulation
 3D), une activité (veille, cartographie, analyse SAR), puis Démarrer. Le pistage dans le
-plan du LD2450 tourne sur l'émulateur et sur les captures. Le port série est **non validé
-sur matériel** : seul le port absent a été exécuté. Une donnée émulée reste marquée
-SIMULÉ, y compris quand on rejoue son fichier.
+plan du LD2450 tourne sur l'émulateur et sur les captures. Dans la console, le port série
+est **non validé sur matériel** : seul le port absent a été exécuté. Une donnée émulée
+reste marquée SIMULÉ, y compris quand on rejoue son fichier.
 
     cd console && alr run
 
@@ -163,8 +163,9 @@ Acquis :
       graine près.
 - [x] Parseur de flux du LD2450, prouvé et embarquable. Sa fenêtre glissante ne recule
       que d'un octet à la fois, retrouve les trames du manuel depuis n'importe quel
-      départ et se resynchronise en au plus 59 octets. Essayé sur flux abîmés et sur
-      l'émulateur, **jamais sur un module réel**.
+      départ et se resynchronise en au plus 59 octets. Essayé sur flux abîmés, sur
+      l'émulateur et sur une trame captée sur un module réel, **jamais sur un flux réel
+      continu**.
 - [x] Plausibilité des cibles, séparée du parseur : les seuils sont nommés et commentés
       comme hypothèses à remesurer, avec un compteur par motif de rejet.
 - [x] Capture et rejeu : un fichier garde les octets reçus et leur heure de réception.
@@ -177,11 +178,10 @@ Acquis :
 
 Reste à faire :
 
-- [ ] Validation sur un module réel. L'enregistreur `radar_ld2450_record` est écrit
-      pour Windows, mais **seuls ses chemins d'erreur ont été exécutés** : la lecture
-      du port et 256 000 bauds restent à essayer. Le parseur, les seuils de
-      plausibilité, l'heure de réception, le côté du `x` positif et le sens de la
-      vitesse n'ont jamais vu de vraie trame.
+- [ ] Validation sur un module réel. L'enregistreur `radar_ld2450_record` (Windows) a lu
+      **une seule trame**, à 256 000 bauds, puis le module est resté muet. Elle confirme
+      le bit de signe. La cadence, les seuils de plausibilité, l'heure de réception, le
+      côté du `x` positif et le sens de la vitesse attendent un flux continu.
 - [ ] Pistage 2D du LD2450 dans `radar_fw live` : il tourne dans la console, sur
       l'émulateur et les captures, ses seuils restent des hypothèses. Le type 3D reste
       réservé aux mesures qui ont vraiment une altitude. La fusion viendra après,
@@ -280,7 +280,7 @@ carte, cette compilation ne dit rien.
 
 ## Tests
 
-**93 tests AUnit** répartis en neuf suites :
+**94 tests AUnit** répartis en neuf suites :
 
 - traitement du balayage : pic, seuil, multi-cibles, regroupement ;
 - balayage adaptatif : parts égales, fenêtres recouvertes ou coupées, rampes d'un moteur
@@ -302,12 +302,13 @@ carte, cette compilation ne dit rien.
 - module LD2450 : les quatre trames du manuel reproduites octet pour octet, bit de signe
   aux limites, emplacements vides ; émulateur : cadence, champ et portée, distance oblique
   et vitesse radiale, défauts de liaison, reproductibilité ;
-- flux LD2450 : les quatre trames du manuel depuis chacun des 30 décalages de départ,
-  resynchronisation en au plus 59 octets après une insertion de 1 à 60 octets ou une perte
-  de 1 à 29, bit faux dans l'en-tête ou la fin, troncature, réponses de commande, un
-  million d'octets aléatoires, trames noyées dans le bruit, émulateur avec défauts ;
-  plausibilité : cible vide, un compteur par motif, porte de saut, 768 bits inversés ;
-  rejeu d'un fichier généré, silence et fin distingués, fichiers abîmés ;
+- flux LD2450 : une trame captée sur un module réel ; les quatre trames du manuel depuis
+  chacun des 30 décalages de départ, resynchronisation en au plus 59 octets après une
+  insertion de 1 à 60 octets ou une perte de 1 à 29, bit faux dans l'en-tête ou la fin,
+  troncature, réponses de commande, un million d'octets aléatoires, trames noyées dans le
+  bruit, émulateur avec défauts ; plausibilité : cible vide, un compteur par motif, porte
+  de saut, 768 bits inversés ; rejeu d'un fichier généré, silence et fin distingués,
+  fichiers abîmés ;
 - moteur de la console, sans fenêtre : une trame attend son heure, chaque trame passe une
   fois, un silence n'est pas la fin ;
 - console sans GTK : origine des captures, ce que l'écran peut affirmer, capture émulée
