@@ -52,15 +52,19 @@ package body Radar_Track_2D is
         Interval >= Min_Velocity_Interval_Ms;
    begin
       if Velocity_Updated then
-         --  Deuxieme observation : pas encore de vitesse, on la tire de
-         --  l'ecart brut. Ensuite, correction lente pour lisser le bruit.
          --  L'ecart se prend depuis l'ancre, pas depuis la prediction : si
          --  une trame a ete sautee (rapports a 50 ms), Rx n'en garde que la
          --  moitie, Alpha ayant deja mange le reste, alors que Dt couvre
          --  tout. Meme calcul qu'en 3D ; a 100 ms, ca redonne Rx / Dt.
          declare
             Dt   : constant Float := Float (Interval) / 1_000.0;
-            Gain : constant Float := (if K.Hits = 1 then 1.0 else Beta);
+
+            --  Pas Hits = 1 : a 50 ms, le 2e rapport ne corrige que la
+            --  position, et la premiere estimation tombait sur Beta (200 mm/s
+            --  pour une cible a 1 m/s). Pas "vitesse nulle" non plus : une
+            --  cible restee immobile reprendrait le gain 1 au premier
+            --  tremblement venu, meme bien plus tard.
+            Gain : constant Float := (if K.Velocity_Known then Beta else 1.0);
             Ex   : constant Float :=
               D.X_Mm - (K.Anchor_X_Mm + K.Vx_Mm_S * Dt);
             Ey   : constant Float :=
@@ -70,7 +74,8 @@ package body Radar_Track_2D is
             K.Vy_Mm_S := K.Vy_Mm_S + Gain * Ey / Dt;
          end;
          Bound_Speed (K, P.Max_Speed_Mm_S);
-         K.Vel_Stamp := S;
+         K.Vel_Stamp      := S;
+         K.Velocity_Known := True;
       end if;
 
       K.X_Mm := K.X_Mm + Alpha * Rx;

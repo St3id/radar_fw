@@ -402,7 +402,12 @@ rapports déjà calculés, à condition qu'ils soient honnêtement représentabl
 en 3D. Le LD2450 reste une source planaire : son type d'observation 2D
 (`Radar_Planar_Source`) alimente un filtre de piste 2D (`Radar_Track_2D`),
 pas le pistage 3D. Poser `z = 0` dans `Frame` ferait passer une convention de
-dessin pour une mesure d'altitude.
+dessin pour une mesure d'altitude. Dans `Radar_Track_2D`, la première
+estimation de vitesse prend l'écart en plein (gain 1), les suivantes le gain
+lent `beta`. À 50 ms entre rapports, elle n'arrive qu'au troisième : le
+deuxième, à moins de 70 ms de l'ancre, ne corrige que la position. Avec
+`beta` dès le départ, une cible à 1 m/s s'affichait à 200 mm/s. Le prix est
+du bruit sur cette première valeur. Le pistage 3D, lui, commence à `beta`.
 Chaque flux matériel devra avoir un équivalent simulé avec le même sens
 physique ; la fusion se fera ensuite dans un repère commun, après calibration
 des poses et des horloges.

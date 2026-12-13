@@ -217,9 +217,11 @@ package body Radar_Console_Tests is
    end Test_Velocity;
 
    --  Deux modules entrelaces : un rapport toutes les 50 ms, donc une
-   --  correction de vitesse sur deux (seuil de 70 ms). Diviser l'ecart du
-   --  seul dernier rapport par 100 ms sous-corrigeait : ~800 mm/s apres
-   --  15 rapports. Avec l'ecart pris depuis l'ancre, ~950 (essai MATLAB Q01).
+   --  correction de vitesse sur deux. Diviser l'ecart du seul dernier rapport
+   --  par 100 ms sous-corrigeait. Seuil serre expres : ce bug-la donnerait
+   --  954 mm/s ici, contre 1 018 avec l'ecart pris depuis l'ancre. La borne
+   --  haute se verifie en route : un gain reste a 1 s'emballe, puis revient
+   --  pres de 1 m/s avant la fin.
    procedure Test_Interleaved (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
       K : T2.Tracker;
@@ -227,11 +229,45 @@ package body Radar_Console_Tests is
       for I in 1 .. 15 loop
          T2.Update (K, One_Target (500.0, 1_000.0 + 50.0 * Float (I),
                                    Time_Ms (I) * 50));
+         Assert (K.Tracks (1).Vy_Mm_S < 1_150.0,
+                 "vitesse a 50 ms : <1150 mm/s attendus, lu"
+                 & Integer'Image (Integer (K.Tracks (1).Vy_Mm_S))
+                 & " au rapport" & I'Image);
       end loop;
-      Assert (K.Tracks (1).Vy_Mm_S > 900.0,
-              "vitesse a 50 ms : >900 mm/s attendus, lu"
+      Assert (K.Tracks (1).Vy_Mm_S > 980.0,
+              "vitesse a 50 ms : >980 mm/s attendus, lu"
               & Integer'Image (Integer (K.Tracks (1).Vy_Mm_S)));
    end Test_Interleaved;
+
+   --  A 50 ms, le 2e rapport tombe sous Min_Velocity_Interval_Ms : la premiere
+   --  estimation n'arrive qu'au 3e. Elle prenait alors le gain lent, et la
+   --  piste s'affichait a 200 mm/s des sa confirmation.
+   procedure Test_Initial_Velocity
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      K     : T2.Tracker;
+      Still : T2.Tracker;
+   begin
+      for I in 1 .. 3 loop
+         T2.Update (K, One_Target (500.0, 1_000.0 + 50.0 * Float (I),
+                                   Time_Ms (I) * 50));
+      end loop;
+      Assert (K.Tracks (1).Confirmed, "confirmee au 3e rapport");
+      Assert (abs (K.Tracks (1).Vy_Mm_S - 1_000.0) < 100.0,
+              "vitesse a la confirmation : 1000 mm/s attendus, lu"
+              & Integer'Image (Integer (K.Tracks (1).Vy_Mm_S)));
+
+      --  Le gain de depart ne sert qu'une fois : 10 mm de tremblement apres
+      --  un long arret passent par Beta, sinon la cible partirait a 100 mm/s.
+      for I in 1 .. 5 loop
+         T2.Update (Still, One_Target (0.0, 2_000.0, Time_Ms (I) * 100));
+      end loop;
+      T2.Update (Still, One_Target (0.0, 2_010.0, 600));
+      Assert (abs Still.Tracks (1).Vy_Mm_S < 50.0,
+              "tremblement apres un arret : <50 mm/s attendus, lu"
+              & Integer'Image (Integer (Still.Tracks (1).Vy_Mm_S)));
+   end Test_Initial_Velocity;
 
    --  Sans echo : la piste roule, marquee, puis meurt apres son delai.
    procedure Test_Coast (T : in out AUnit.Test_Cases.Test_Case'Class) is
@@ -456,6 +492,8 @@ package body Radar_Console_Tests is
       Register_Routine (T, Test_Velocity'Access, "Pistage 2D : vitesse en mm/s");
       Register_Routine (T, Test_Interleaved'Access,
                         "Pistage 2D : sources entrelacees a 50 ms");
+      Register_Routine (T, Test_Initial_Velocity'Access,
+                        "Pistage 2D : vitesse a la confirmation, a 50 ms");
       Register_Routine (T, Test_Coast'Access, "Pistage 2D : coasting et mort");
       Register_Routine (T, Test_Two_Targets'Access, "Pistage 2D : deux cibles");
       Register_Routine (T, Test_Time_Policy'Access, "Pistage 2D : temps");

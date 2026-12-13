@@ -6,8 +6,8 @@ with Radar_Source;        use Radar_Source;
 --  Un paquet a part plutot que Radar_Track avec z = 0 : ce module ne mesure
 --  pas la hauteur, et une altitude nulle passerait pour une mesure.
 --
---  Toutes les durees et seuils de Parameters sont des hypotheses : aucun
---  LD2450 reel n'a encore alimente ce filtre.
+--  Toutes les durees et seuils de Parameters sont des hypotheses, a recaler
+--  sur des mesures.
 --
 --  Hors SPARK : Float, comme la couche 3D.
 
@@ -23,6 +23,7 @@ package Radar_Track_2D is
       Vel_Stamp : Time_Ms := 0;     --  derniere correction de vitesse
       Anchor_X_Mm : Float := 0.0;   --  position filtree a Vel_Stamp
       Anchor_Y_Mm : Float := 0.0;
+      Velocity_Known : Boolean := False;
       Hits      : Natural := 0;
       Confirmed : Boolean := False;
       Coasting  : Boolean := False; --  non vue a la derniere trame
