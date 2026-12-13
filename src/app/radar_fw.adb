@@ -6,16 +6,9 @@ with Radar_Run_Live;
 with Radar_Run_Scan;
 with Radar_Run_Sar;
 
---  Point d'entree : choisit le mode D'exploitation a la demande.
+--  Point d'entree : choisit le mode d'exploitation a la demande.
 --  Les modes a profils utilisent Radar_Source ; les modules qui livrent
---  deja des cibles ont un contrat separe. La chaine aval de pistage reste
---  partagee :
---    track : rejeu enregistre (objets mobiles, pistage, vitesses)
---    map   : cartographie statique (nuage de points dense d'une piece)
---    live  : surveillance temps reel dans le navigateur (serveur HTTP
---            Ada + carte de clutter : decor statique et cibles mobiles)
---    sar   : synthese d'ouverture simulee (finesse et tolerances d'une
---            tete A121 decentree), resultats en texte
+--  deja des cibles ont un contrat separe.
 procedure Radar_Fw is
 begin
    if Argument_Count = 0 or else Argument (1) = "track" then

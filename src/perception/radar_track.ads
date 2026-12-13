@@ -16,10 +16,10 @@ package Radar_Track is
    --
    --  Cycle de vie (regle "M-sur-N", ARCHITECTURE.md realisme point 3) :
    --  une piste nait tentative (invisible pour l'affichage) et n'est
-   --  confirmee qu'apres Confirm_Hits detections. Une tentative qui
-   --  rate un tour de trop meurt aussitot : les fausses alarmes et les
-   --  fantomes de multitrajet, intermittents par nature, ne survivent
-   --  pas assez longtemps pour etre confirmes.
+   --  confirmee qu'apres Confirm_Hits detections. Sans echo, elle meurt
+   --  apres Max_Coast_Tentative_Ms (corps du paquet), plus vite qu'une
+   --  piste confirmee. Le pari : fausses alarmes et fantomes de
+   --  multitrajet, intermittents, s'eteignent avant d'etre confirmes.
    type Track is record
       Id        : Natural := 0;        --  identifiant stable (0 = libre)
       Pos       : Point_3D;            --  position estimee (filtree)

@@ -19,8 +19,8 @@ with Radar_Sweep;  use Radar_Sweep;
 --  Revers assume et conforme au comportement d'un vrai radar : un mobile
 --  qui se gare finit par fondre dans le decor.
 --
---  Concu pour la cible embarquee : arithmetique entiere, memoire statique
---  bornee (environ 54 Ko, compactee a 2 bits par case).
+--  Concu pour la cible embarquee : memoire statique bornee (environ 54 Ko,
+--  compactee a 2 bits par case).
 
 package Radar_Clutter is
 

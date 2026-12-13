@@ -1,6 +1,5 @@
---  Corps de Radar_Clutter. Arithmetique entiere uniquement, tableaux de
---  taille fixe, aucune allocation : le code doit rester executable sur le
---  microcontrolleur, ou aucune de ces facilites n'existe.
+--  Tableaux de taille fixe, aucune allocation : le code doit rester
+--  executable sur le microcontroleur.
 
 package body Radar_Clutter is
 
