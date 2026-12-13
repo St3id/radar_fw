@@ -3,8 +3,7 @@ with "config/radar_fw_config.gpr";
 --  L'outil d'enregistrement du flux serie du LD2450 : un executable a part,
 --  pour que le port serie reste hors de l'application (radar_fw.gpr) et du
 --  coeur embarquable (radar_core.gpr). Propre a Windows x86_64 ; sous Linux,
---  la CI le compile (-c) sans edition de liens. Non valide sur materiel :
---  voir l'en-tete de src/tools/radar_serial_win32.ads.
+--  la CI le compile (-c) sans edition de liens.
 project Radar_Ld2450_Record is
 
    for Source_Dirs use ("src/tools", "src/core", "src/perception", "config/");

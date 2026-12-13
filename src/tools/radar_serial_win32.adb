@@ -4,8 +4,7 @@ with System;
 --  Corps de Radar_Serial_Win32. Convention C sur les fonctions Win32 : sur
 --  Windows x86_64, il n'y a qu'une convention d'appel, et stdcall n'y existe
 --  pas ; un portage 32 bits devrait la changer. Les declarations suivent
---  winbase.h et n'ont ete essayees que sur leur chemin d'erreur (voir la
---  specification).
+--  winbase.h.
 
 package body Radar_Serial_Win32 is
 

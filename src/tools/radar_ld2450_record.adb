@@ -17,10 +17,6 @@ with Radar_Source;
 --  port serie reste hors de l'application. Le fichier se relit ensuite par
 --  Radar_Ld2450_Replay.
 --
---  NON VALIDE SUR MATERIEL : aucun module n'existe a ce jour. Ce programme
---  n'a execute que ses chemins d'erreur. Ce qu'il promet (octets complets,
---  heures justes a la latence pres) reste a verifier au premier branchement.
---
 --  Il ne parle pas au module : si celui-ci est en mono-cible, la capture le
 --  sera aussi.
 

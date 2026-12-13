@@ -9,10 +9,8 @@ with Radar_Ld2450;
 --  x86_64, le seul poste de developpement du projet. Sous Linux, la CI le
 --  COMPILE sans faire d'edition de liens, pour qu'il ne pourrisse pas.
 --
---  NON VALIDE SUR MATERIEL : aucun module ni adaptateur USB-serie n'existe a
---  ce jour. Seul le chemin d'erreur (port absent) a ete execute. La lecture,
---  l'acceptation de 256 000 bauds par le pilote de l'adaptateur et les
---  delais restent a verifier au premier branchement.
+--  Le pilote de l'adaptateur USB-serie doit accepter ce debit. Celui du
+--  CP210x le prend ; un autre peut le refuser, et Open rend Ok = False.
 --
 --  Tout ce qui touche au port tient ici : le reste du depot n'en depend pas.
 

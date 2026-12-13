@@ -2,8 +2,7 @@ with Radar_Ld2450_Plausibility;
 with Radar_Ld2450_Stream;
 with Radar_Planar_Source;
 
---  Console_Serial : le LD2450 branche en direct. NON VALIDE SUR MATERIEL :
---  aucune trame reelle n'est passee ici, seul le port absent a ete execute.
+--  Console_Serial : le LD2450 branche en direct.
 --
 --  Une tache lit le port et depose les octets dans un tampon borne : un Read
 --  qui bloque ne doit pas figer la fenetre (dette 5). Aucune commande n'est
