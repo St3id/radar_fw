@@ -6,9 +6,9 @@ Une chaîne de traitement radar 3D en Ada et SPARK. Elle détecte, suit plusieur
 cibles et affiche le résultat en 3D, dans une console native GtkAda ou dans des
 pages HTML. La détection est prouvée formellement.
 
-Aucun capteur n'est branché pour l'instant : tout tourne sur une source simulée,
-derrière l'interface où viendra le vrai capteur. Le cœur cross-compile déjà pour
-ARM Cortex-M4F, et la CI le vérifie à chaque commit.
+Tout tourne encore sur une source simulée, derrière l'interface où viendra le vrai
+capteur. D'un LD2450 réel, une seule trame a été captée puis décodée. Le cœur
+cross-compile déjà pour ARM Cortex-M4F, et la CI le vérifie à chaque commit.
 
 [Démonstration en ligne](https://St3id.github.io/radar_fw/) : une pièce
 cartographiée par la détection prouvée, à explorer dans le navigateur.
@@ -23,7 +23,7 @@ cartographiée par la détection prouvée, à explorer dans le navigateur.
 | Modes d'exploitation | 5 : `track`, `map`, `live`, `scan`, `sar` |
 | Concurrence | profil **Ravenscar** imposé à la compilation |
 | Cible embarquée | ARM Cortex-M4F, runtime `light` (STM32G474 visé) |
-| Source de données | simulateur reproductible, aucun matériel à ce jour |
+| Source de données | simulateur reproductible ; une seule trame d'un LD2450 réel à ce jour |
 
 ## Ce que fait le programme
 
@@ -332,8 +332,8 @@ Compiler puis lancer les suites :
     alr exec -- ./bin/radar_fw scan  # carto progressive -> meme adresse
     alr exec -- ./bin/radar_fw sar   # synthese d'ouverture simulee (texte)
 
-L'enregistreur est un outil à part, propre à Windows et **non validé sur matériel**
-(seuls ses chemins d'erreur ont été exécutés) :
+L'enregistreur est un outil à part, propre à Windows. Sur un vrai LD2450, il n'a lu
+qu'**une seule trame**, jamais un flux continu :
 
     alr exec -- gprbuild -p -P radar_ld2450_record.gpr
     alr exec -- ./bin/radar_ld2450_record COM3 out/capture.ld2450 60

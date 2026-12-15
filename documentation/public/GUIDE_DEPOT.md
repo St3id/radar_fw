@@ -138,8 +138,8 @@ l'instant simulée (ARCHITECTURE §2.9).
 
 ### `src/tools/` — l'enregistreur, hors de l'application
 
-Propre à Windows x86_64 et **non validé sur matériel** (seuls ses chemins
-d'erreur ont été exécutés). Rien d'autre dans le dépôt n'en dépend.
+Propre à Windows x86_64. Sur un vrai LD2450, il n'a lu qu'**une seule trame**,
+jamais un flux continu. Rien d'autre dans le dépôt n'en dépend.
 
 | Fichier | Rôle |
 | ------- | ---- |
