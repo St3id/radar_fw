@@ -37,6 +37,11 @@ package body Radar_Track_2D is
       + Sqrt (K.Vx_Mm_S ** 2 + K.Vy_Mm_S ** 2)
         * Float (Stamp - K.Last_Seen) / 1_000.0);
 
+   function Outlived
+     (K : Track; Stamp : Time_Ms; P : Parameters) return Boolean is
+     (Stamp - K.Last_Seen > (if K.Confirmed then P.Coast_Confirmed_Ms
+                             else P.Coast_Tentative_Ms));
+
    procedure Correct
      (T     : in out Tracker;
       Index : Positive;
@@ -138,6 +143,14 @@ package body Radar_Track_2D is
          end if;
       end if;
 
+      --  Avant l'association : la porte grandit avec le silence, et une piste
+      --  muette depuis 10 s reprenait l'echo a 5 m de la cible.
+      for K of T.Tracks loop
+         if K.Active and then Outlived (K, S, P) then
+            K := (others => <>);
+         end if;
+      end loop;
+
       for K of T.Tracks loop
          if K.Active then
             K.X_Mm := K.X_Mm + K.Vx_Mm_S * Dt;
@@ -183,19 +196,9 @@ package body Radar_Track_2D is
       end loop;
 
       for I in T.Tracks'Range loop
-         declare
-            K : Track renames T.Tracks (I);
-         begin
-            if K.Active and then not Taken_T (I) then
-               K.Coasting := True;
-               if S - K.Last_Seen
-                    > (if K.Confirmed then P.Coast_Confirmed_Ms
-                       else P.Coast_Tentative_Ms)
-               then
-                  K := (others => <>);
-               end if;
-            end if;
-         end;
+         if T.Tracks (I).Active and then not Taken_T (I) then
+            T.Tracks (I).Coasting := True;
+         end if;
       end loop;
 
       for J in Taken_D'Range loop

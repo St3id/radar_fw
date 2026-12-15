@@ -190,6 +190,13 @@ package body Radar_Track is
      (Float (if F.Stamp > T.Last_Stamp then F.Stamp - T.Last_Stamp else 0)
       / 1000.0);
 
+   --  Pas l'age d'une piste : en live, il tuait au 3e tour celles manquees
+   --  deux fois, et les identifiants changeaient plus souvent. Du coup, une
+   --  piste deja manquee peut encore s'associer apres pres du double.
+   function Sensor_Was_Silent (T : Tracker; F : Frame) return Boolean is
+     (F.Stamp > T.Last_Stamp
+      and then F.Stamp - T.Last_Stamp > Max_Coast_Confirmed_Ms);
+
    --  L'horloge de F a-t-elle saute par rapport a celle des pistes ?
    --  Last_Stamp = 0 : aucune frame encore, une source peut demarrer tard.
    function Clock_Jumped (T : Tracker; F : Frame) return Boolean is
@@ -317,6 +324,19 @@ package body Radar_Track is
             T.Tracks (I).Pos := Predicted (T.Tracks (I), Dt);
          end if;
       end loop;
+
+      --  ----- 1 bis. Trou du capteur : aucune piste ne s'associe -----
+      --  Apres 10 s, la porte d'une piste a 1 m/s fait plus de 10 m : elle
+      --  reprenait l'echo a 5 m de la cible. Meme en zone aveugle : une cible
+      --  arretee a 5 m peut etre predite tout pres du radar.
+      if Sensor_Was_Silent (T, F) then
+         for Tk of T.Tracks loop
+            if Tk.Active and then Tk.Confirmed then
+               Bury (T.Lost, Tk, F.Stamp);
+            end if;
+            Tk.Active := False;
+         end loop;
+      end if;
 
       --  ----- 2 et 3. Association globale puis correction alpha-beta -----
       --  On prend iterativement la paire (piste, detection) la plus
@@ -515,9 +535,12 @@ package body Radar_Track is
       Result : Owner_List := No_Owner;
       Dt     : constant Float := Frame_Dt (T, F);
    begin
-      --  Une frame qu'Update rejettera n'est revendiquee par aucune piste :
-      --  Owners et Update doivent voir le meme temps.
-      if F.Stamp < T.Last_Stamp or else Clock_Jumped (T, F) then
+      --  Une piste qu'Update n'associera pas ne revendique rien, sinon elle
+      --  couperait un groupe pour rien.
+      if F.Stamp < T.Last_Stamp
+        or else Clock_Jumped (T, F)
+        or else Sensor_Was_Silent (T, F)
+      then
          return Result;
       end if;
 

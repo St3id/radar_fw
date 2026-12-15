@@ -4,7 +4,9 @@ with AUnit.Assertions;  use AUnit.Assertions;
 with Radar_Geometry;    use Radar_Geometry;
 with Radar_Detect;      use Radar_Detect;
 with Radar_Html;        use Radar_Html;
+with Radar_Planar_Source;
 with Radar_Track;       use Radar_Track;
+with Radar_Track_2D;
 with Radar_Sim_Source;  use Radar_Sim_Source;
 with Radar_Source;      use Radar_Source;
 with Radar_World;       use Radar_World;
@@ -955,6 +957,218 @@ package body Radar_Pipeline_Tests is
               & " de l'ID" & Before'Image);
    end Test_Stitching_Keeps_Id;
 
+   --  La piste etait prolongee pendant tout le silence et reprenait l'echo a
+   --  5 m de la cible, avant d'etre jugee trop vieille.
+   procedure Test_Silence_2D (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Radar_Track_2D;
+
+      Limits : Parameters renames Default_Parameters;
+      Stop_Y : constant := 3_000.0;
+
+      procedure See
+        (Trk : in out Radar_Track_2D.Tracker; S : Time_Ms; Y : Float)
+      is
+         R : Radar_Planar_Source.Planar_Report;
+      begin
+         R.Items (1) := (X_Mm => 0.0, Y_Mm => Y, Speed_Mm_S => 0.0);
+         R.Count     := 1;
+         R.Stamp     := S;
+         Update (Trk, R);
+      end See;
+
+      function Active_Count (Trk : Radar_Track_2D.Tracker) return Natural is
+         N : Natural := 0;
+      begin
+         for Tk of Trk.Tracks loop
+            if Tk.Active then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Active_Count;
+
+      function After_Silence
+        (Seen : Positive; Gap : Time_Ms) return Radar_Track_2D.Tracker
+      is
+         Trk : Radar_Track_2D.Tracker;
+      begin
+         for K in 1 .. Seen loop
+            See (Trk, Time_Ms (K) * 100,
+                 Stop_Y - 100.0 * Float (Seen - K));
+         end loop;
+         See (Trk, Time_Ms (Seen) * 100 + Gap, Stop_Y);
+         return Trk;
+      end After_Silence;
+
+      Trk : Radar_Track_2D.Tracker;
+   begin
+      Trk := After_Silence (30, 10_000);
+      Assert (Active_Count (Trk) = 1
+                and then abs (Trk.Tracks (1).Y_Mm - Stop_Y) < 1.0,
+              "10 s de silence : une piste a 3000 mm attendue, lu"
+              & Active_Count (Trk)'Image & " piste(s), y ="
+              & Integer'Image (Integer (Trk.Tracks (1).Y_Mm)));
+      for K in 1 .. 5 loop
+         See (Trk, 13_000 + Time_Ms (K) * 100, Stop_Y);
+      end loop;
+      Assert (Active_Count (Trk) = 1 and then Trk.Tracks (1).Confirmed
+                and then Trk.Tracks (1).Id = 2
+                and then abs (Trk.Tracks (1).Y_Mm - Stop_Y) < 1.0,
+              "La cible revue doit se confirmer, seule, sous un nouvel ID");
+
+      Trk := After_Silence (30, Limits.Coast_Confirmed_Ms);
+      Assert (Active_Count (Trk) = 1 and then Trk.Tracks (1).Id = 1,
+              "Silence egal a la limite : la piste garde son ID");
+      Trk := After_Silence (30, Limits.Coast_Confirmed_Ms + 1);
+      Assert (Active_Count (Trk) = 1 and then Trk.Tracks (1).Id = 0,
+              "Silence au-dela de la limite : une tentative neuve");
+
+      Trk := After_Silence (2, Limits.Coast_Tentative_Ms);
+      Assert (Active_Count (Trk) = 1 and then Trk.Tracks (1).Confirmed,
+              "Tentative a la limite : la 3e detection la confirme");
+      Trk := After_Silence (2, Limits.Coast_Tentative_Ms + 1);
+      Assert (Active_Count (Trk) = 1 and then Trk.Tracks (1).Hits = 1,
+              "Tentative au-dela de la limite : on repart de zero");
+   end Test_Silence_2D;
+
+   procedure Test_Silence_3D (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+
+      function At_Y
+        (S : Time_Ms; Y : Float; Min_Range : Float := 0.0) return Frame
+      is
+         F : Frame;
+      begin
+         Reset (F);
+         F.Count     := 1;
+         F.Items (1) := (Pos => (0.0, Y, 0.0), Distance => Y);
+         F.Stamp     := S;
+         F.Min_Range := Min_Range;
+         return F;
+      end At_Y;
+
+      function Active_Count (Trk : Tracker) return Natural is
+         N : Natural := 0;
+      begin
+         for Tk of Trk.Tracks loop
+            if Tk.Active then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Active_Count;
+
+      function Seen_Until
+        (Last_Y, Speed_Mm_S : Float; Seen : Positive := 30) return Tracker
+      is
+         Trk : Tracker;
+      begin
+         for K in 1 .. Seen loop
+            Update (Trk, At_Y (Time_Ms (K) * 100,
+                               Last_Y
+                               - Speed_Mm_S * Float (Seen - K) / 10.0));
+         end loop;
+         return Trk;
+      end Seen_Until;
+
+      --  Owners passe avant Update : s'il garde une piste qu'Update tue, il
+      --  coupe un groupe pour rien.
+      procedure Check_Kept
+        (Trk : in out Tracker; F : Frame; Expected : Boolean; What : String)
+      is
+         Claimed : constant Boolean := Owners (Trk, F) (1) /= 0;
+         Kept    : Boolean;
+      begin
+         Update (Trk, F);
+         Kept := (for some Tk of Trk.Tracks =>
+                    Tk.Active and then Tk.Id = 1
+                    and then Tk.Last_Seen = F.Stamp);
+         Assert (Claimed = Kept,
+                 What & " : Owners dit " & Claimed'Image
+                 & ", Update fait " & Kept'Image);
+         Assert (Kept = Expected,
+                 What & " : piste gardee attendu " & Expected'Image);
+      end Check_Kept;
+
+      Stop_Y : constant := 3_000.0;
+      Trk    : Tracker := Seen_Until (Stop_Y, 1_000.0);
+   begin
+      Update (Trk, At_Y (13_000, Stop_Y));
+      Assert (Active_Count (Trk) = 1
+                and then abs (First_Active (Trk).Pos.Y - Stop_Y) < 1.0,
+              "10 s de silence : une piste a 3000 mm attendue, lu"
+              & Active_Count (Trk)'Image & " piste(s), y ="
+              & Integer'Image (Integer (First_Active (Trk).Pos.Y)));
+      for K in 1 .. 5 loop
+         Update (Trk, At_Y (13_000 + Time_Ms (K) * 100, Stop_Y));
+      end loop;
+      Assert (Active_Count (Trk) = 1 and then First_Active (Trk).Confirmed
+                and then First_Active (Trk).Id /= 1
+                and then abs (First_Active (Trk).Pos.Y - Stop_Y) < 1.0,
+              "La cible revue doit se confirmer, seule, sous un nouvel ID");
+
+      Trk := Seen_Until (Stop_Y, 1_000.0);
+      for K in 0 .. 2 loop
+         Update (Trk, At_Y (8_000 + Time_Ms (K) * 100,
+                            8_000.0 + 100.0 * Float (K)));
+      end loop;
+      Assert (Active_Count (Trk) = 1 and then First_Active (Trk).Confirmed
+                and then First_Active (Trk).Id = 1,
+              "Cible restee sur sa route 5 s : elle reprend son ID");
+
+      Trk := Seen_Until (Stop_Y, 1_000.0);
+      Check_Kept (Trk, At_Y (5_500, Stop_Y), True, "2500 ms");
+      Trk := Seen_Until (Stop_Y, 1_000.0);
+      Check_Kept (Trk, At_Y (5_600, Stop_Y), False, "2600 ms");
+      Trk := Seen_Until (Stop_Y, 1_000.0);
+      Check_Kept (Trk, At_Y (13_000, Stop_Y), False, "10 s");
+
+      Trk := Seen_Until (5_000.0, -1_000.0);
+      Check_Kept (Trk, At_Y (7_800, 5_000.0, Profile_Min_Range), False,
+                  "Arretee a 5 m, predite en zone aveugle");
+      Assert (Active_Count (Trk) = 1
+                and then abs (First_Active (Trk).Pos.Y - 5_000.0) < 1.0,
+              "Predite en zone aveugle : piste attendue a 5 m, lu y ="
+              & Integer'Image (Integer (First_Active (Trk).Pos.Y)));
+
+      Trk := Seen_Until (700.0, 0.0);
+      for K in 0 .. 2 loop
+         Update (Trk, At_Y (5_600 + Time_Ms (K) * 100, 700.0,
+                            Profile_Min_Range));
+      end loop;
+      Assert (Active_Count (Trk) = 1 and then First_Active (Trk).Id = 1,
+              "Immobile en zone aveugle 2600 ms : elle reprend son ID");
+
+      --  Au tour du mode live, deux echos manques depassent le delai d'une
+      --  confirmee sans que le capteur se soit tu.
+      declare
+         Turn : constant Time_Ms := 840;
+         F    : Frame;
+      begin
+         Trk := (others => <>);
+         for K in 1 .. 3 loop
+            Update (Trk, At_Y (Time_Ms (K) * Turn, Stop_Y));
+         end loop;
+         for K in 4 .. 5 loop
+            Reset (F);
+            F.Stamp := Time_Ms (K) * Turn;
+            Update (Trk, F);
+         end loop;
+         Check_Kept (Trk, At_Y (6 * Turn, Stop_Y), True,
+                     "Deux tours manques");
+      end;
+
+      Trk := Seen_Until (Stop_Y, 1_000.0, Seen => 2);
+      Update (Trk, At_Y (2_700, Stop_Y));
+      Assert (Active_Count (Trk) = 1 and then First_Active (Trk).Confirmed,
+              "Tentative muette 2500 ms : la 3e detection la confirme");
+      Trk := Seen_Until (Stop_Y, 1_000.0, Seen => 2);
+      Update (Trk, At_Y (2_800, Stop_Y));
+      Assert (Active_Count (Trk) = 1 and then First_Active (Trk).Hits = 1,
+              "Tentative muette 2600 ms : on repart de zero");
+   end Test_Silence_3D;
+
    --  Test 5bis : une tentative non re-detectee meurt vite. C'est le
    --  filtre anti-fantomes : un echo de multitrajet, intermittent,
    --  ne survit pas assez longtemps pour etre confirme.
@@ -1384,6 +1598,12 @@ package body Radar_Pipeline_Tests is
       Register_Routine
         (T, Test_Stitching_Keeps_Id'Access,
          "Pistage : une cible perdue puis revue reprend son ID");
+      Register_Routine
+        (T, Test_Silence_2D'Access,
+         "Pistage 2D : un long silence ne deplace pas la piste");
+      Register_Routine
+        (T, Test_Silence_3D'Access,
+         "Pistage : un long silence ne deplace pas la piste");
       Register_Routine
         (T, Test_Same_Stamp_Keeps_Velocity'Access,
          "Temps : frame au meme instant, aucune vitesse inferee");

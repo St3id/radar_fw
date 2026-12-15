@@ -141,6 +141,10 @@ package Radar_Track is
    --      Clock_Resets, sans reutiliser d'identifiant. Rejeter ces frames
    --      bloquerait le pistage jusqu'a ce que l'horloge rattrape l'ancienne
    --      valeur ;
+   --    - un TROU de plus de Max_Coast_Confirmed_Ms (corps du paquet) entre
+   --      deux frames tue toutes les pistes avant l'association : trop de
+   --      temps sans mesure pour reconnaitre une cible a sa position. Une
+   --      cible restee sur sa route retrouve son identifiant par recollage ;
    --    - une frame au MEME instant corrige les positions sans les predire
    --      et n'infere aucune vitesse d'une observation simultanee ;
    --    - la vitesse d'une piste n'est corrigee que si son ancre date d'au
@@ -156,8 +160,8 @@ package Radar_Track is
    --     Update (Trk, Cluster (F, Owners (Trk, F)));
    --
    --  Ne modifie pas le pistage : c'est une lecture, appelee juste avant
-   --  Update sur la meme frame. Une frame qu'Update rejetterait (anterieure
-   --  a Last_Stamp) n'est revendiquee par aucune piste.
+   --  Update sur la meme frame. Aucune piste ne revendique une frame
+   --  qu'Update rejetterait ou qui arrive apres un trou du capteur.
    function Owners (T : Tracker; F : Frame) return Owner_List;
 
 end Radar_Track;

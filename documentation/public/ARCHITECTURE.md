@@ -298,6 +298,18 @@ Numérotation **stable** : plusieurs commentaires du code source y renvoient
    « ombre » ; ce sont l'association (la paire piste-détection la plus proche
    d'abord) et la fusion de pistes, dans `Radar_Track`, qui l'écartent.
 
+   Reste le cas où c'est le capteur qui se tait : fil débranché, réseau coupé.
+   Si plus de 2,5 s séparent deux frames, toutes les pistes 3D meurent avant
+   l'association, zone aveugle comprise. Sinon, après dix secondes à 1 m/s, la
+   fenêtre ci-dessus dépasse 10 m et une piste reprend un écho situé à 5 m
+   d'elle. Juger chaque piste sur son propre âge a été essayé : trois tours de
+   840 ms font 2 520 ms, donc une piste manquée deux fois mourait juste avant
+   d'être revue, et les changements d'identifiant passaient de 35 à 41 sur
+   5 000 tours simulés. Une cible restée sur sa route retrouve son identifiant
+   par recollage. Limite connue : une source qui livrerait toutes ses frames à
+   plus de 2,5 s d'écart ne confirmerait plus aucune piste. Ce seuil devra donc
+   suivre la période de la source avant une tourelle qui rend un volume en 8 s.
+
    *Le réglage de l'oubli se calcule.* Une case détectée avec la
    probabilité p gagne en moyenne `p × N / 4` crans par période d'oubli de
    N tours, et en perd un : elle n'est apprise que si `p > 4 / N`. Les murs
