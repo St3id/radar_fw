@@ -22,8 +22,12 @@ package Radar_Track is
    --  multitrajet, intermittents, s'eteignent avant d'etre confirmes.
    type Track is record
       Id        : Natural := 0;        --  identifiant stable (0 = libre)
-      Pos       : Point_3D;            --  position estimee (filtree)
-      Velocity  : Point_3D;            --  vitesse estimee (mm/s)
+
+      --  Sans defaut, une piste inactive peut garder un NaN, et un NaN
+      --  differe de lui-meme : deux copies du meme Tracker seraient inegales.
+      Pos       : Point_3D := (0.0, 0.0, 0.0);
+      Velocity  : Point_3D := (0.0, 0.0, 0.0);  --  mm/s
+
       Missing   : Natural := 0;        --  mises a jour consecutives sans echo
       Last_Seen : Time_Ms := 0;        --  QUAND elle a ete vue pour la
                                        --  derniere fois : c est lui qui
